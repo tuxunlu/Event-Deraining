@@ -1,0 +1,176 @@
+{
+ "facts": [
+  {
+   "fact": "Silence census, DSEC-Det (moving camera): boxes with no excess event coverage are almost absent. About 3,200 s of labelled driving contain two silent stretches of 1 s or more, none of them ego-quiet.",
+   "numbers": "Silent boxes: train 0.39%, val 0.45%, test 0.05% (8 boxes); faint 0.40-2.54%. Zero events in 20 ms: 0.006-0.027% (1 Mpx reference from Kugele: 16.7% in 16.67 ms). Test median box excess coverage 0.69; median frame coverage per sequence 0.33-0.89.",
+   "bears_on_moving_camera": "AGAINST any silence, hold or presence-carry mechanism on a moving camera: ego-motion keeps every object firing. FOR the premise that under ego-motion the problem is clutter (everything fires), not missing evidence.",
+   "source": "docs/adaptive_perception/measure/MEASUREMENT_GATE.md (job 8829367; host_runs/measure/census/census.json)"
+  },
+  {
+   "fact": "On DSEC, the detection value of memory sits in the faint bin, and memory mainly helps identity on visible objects.",
+   "numbers": "Faint AP 35-44 with memory vs 9.9 without; visible AP 48-55 vs 48.0. T10b IDSW+frag 250-380 vs 554 without memory; identity kept across visible stretches 0.73-0.91 vs 0.52. Memory vs none overall: +1.2 mAP (n.s.), +5.6 HOTA. Faint bin is 65 test boxes (0.4%).",
+   "bears_on_moving_camera": "AGAINST a large mAP pool for any new memory on DSEC: standard pixel-anchored cells already take what is there, and the stratum where memory matters is 0.4% of boxes. Neutral on the blur hypothesis: pixel memory helps under ego-motion at 20 Hz.",
+   "source": "MEASUREMENT_GATE.md; NOVELTY_GAIN.md ledger"
+  },
+  {
+   "fact": "RVT's native recurrent cell is a 1x1 per-pixel LSTM (dws_conv False) and it is the best from-scratch memory on moving-camera DSEC, ahead of cells with 3x3 spatial reach.",
+   "numbers": "Occlusion AP: lstm_reinit 36.1 vs convgru 33.1, convlstm 33.7, lru 33.2. HOTA 61.5 (best from-scratch). Re-appearance AP about 9 for every arm (8.2-9.1) vs 48-50 on all boxes; 494 re-appearances = 3.1% of GT; occluded boxes 12.6%.",
+   "bears_on_moving_camera": "AGAINST the inference that pixel-anchored memory fails under ego-motion at automotive speeds and 20 Hz ticks: the most pixel-anchored memory wins. FOR a small gap-carry target: no memory helps re-appearance, but +5 re-appearance AP is worth only about +0.15 mAP.",
+   "source": "docs/adaptive_perception/candidates_r3/proposer_egomotion.md section 1"
+  },
+  {
+   "fact": "Image motion per 50 ms tick on DSEC-Det is sub-cell at every feature stage. Turns are the only per-tick regime above a 3x3 reach.",
+   "numbers": "Object-centre speed per tick (216,144 train pairs, half resolution): q10 0, q50 1.0 px, q90 3.64 px, q95 5.02 px = 0.25 / 0.91 / 1.26 cells at stride 4 and 0.125 / 0.46 / 0.63 at stride 8. 63% of motion is horizontal. Turn estimate (not measured): yaw 20-30 deg/s shifts the image 5-7 px per tick. Over a 10-tick gap, stage-2 displacement q50 1.25 cells, q90 4.6. Per-tick bilinear transport blurs by sigma 1.0-1.6 cells after 10 ticks, as large as the displacement.",
+   "bears_on_moving_camera": "AGAINST per-tick transport at 20 Hz on automotive data (the blur equals the motion it follows). FOR transport only across gaps or at finer ticks, and only if content is not resampled each tick. Says the pixel-revisit-every-few-ms premise does not hold at stride 4-32 on DSEC; it would need full-resolution, ms-scale memory or faster scenes.",
+   "source": "proposer_egomotion.md section 1; /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/host_runs/vsm/velocity_stats_train.json (hosts/vsm_velocity_stats.py)"
+  },
+  {
+   "fact": "ID-switch cause census on DSEC-Det test: camera motion is almost never the primary cause; detection gaps are.",
+   "numbers": "lstm_reinit, max_age 3, 100 IDSW: gap 55 primary (52-65% across arms), overlap 22, stop 4, camera 3, crossing 0. Camera flag (median hypothesis displacement above the run's p90, about 4 px per tick) appears on 17-27% of IDSW against a 19% base rate. zurich_city_15_a holds 29-38% of all IDSW. max_age 10 removes 12.",
+   "bears_on_moving_camera": "AGAINST an ego-anchored memory for identity on DSEC: fast camera motion is not over-represented among identity failures. Caveat: the camera proxy is hypothesis-box displacement, not measured ego-motion or rotation.",
+   "source": "docs/adaptive_perception/candidates_r3/idsw_census.md (hosts/idsw_census.py, job 8796876)"
+  },
+  {
+   "fact": "Oracle ceiling for ego-anchored layers (family D3): perfect identity on every camera-caused switch.",
+   "numbers": "oid_camera +0.03 HOTA on lstm_reinit_s0 (per-sequence mean +0.03 [0.00, +0.08]; +0.12 on lstm_s0); oid_overlap +0.49; whole identity oracle +6.04 against a max_age-3 tracker; byte10 takes +1.42 for free. Bar was +1.5.",
+   "bears_on_moving_camera": "AGAINST: D3 was not built; verdict 'no real target on DSEC'. The ceiling is on identity only (not detection) and uses the weak camera proxy.",
+   "source": "docs/adaptive_perception/families/TEST_ALL.md section 2.3 (host_runs/measure/families/ceilings.json)"
+  },
+  {
+   "fact": "Learned track-before-detect with a 17-velocity transported bank inside RVT (rvt_vsm_tbd_s0) on DSEC-Det. This is the only velocity-bank cell trained to completion on a moving-camera detection set.",
+   "numbers": "mAP 48.25 vs 49.12 (LSTM); T10b HOTA 59.74 vs 62.89 (dHOTA -3.15, per-sequence CI [-6.65, -1.89]); IDSW 120 vs 72; occluded AP 29.9 vs 36.1. Hand-set TBD tracker -2.50 HOTA. One seed.",
+   "bears_on_moving_camera": "AGAINST a dense velocity lattice in a detector memory under ego-motion at 20 Hz: it loses to the per-pixel LSTM on tracking and occlusion.",
+   "source": "TEST_ALL.md TBD verdict (jobs 8836705, 8837958); families-test-1209.md"
+  },
+  {
+   "fact": "The other VSM cells for RVT (vsm_sel, vsm_fernn, vsm_sil, vsm_b5, vsm_phase) were never trained to completion on DSEC. Only smoke runs exist; synthesis recommended stopping fernn/sel, and addendum A1 cancelled sel/b5/sil/phase (about 87 GPU-h).",
+   "numbers": "VSM-17 on four stages trains at 0.7-1.15 it/s vs 2.18 for the LSTM. Transport cost per tick: sel 70.7 ms / 3.37 GB, phase 100.4 / 3.55, b5 174.4 / 6.53, tbd 80.4 / 5.55.",
+   "bears_on_moving_camera": "UNTESTED: a selective velocity bank as detector memory has no real moving-camera accuracy number; only the TBD variant does. Costs are known.",
+   "source": "TEST_ALL.md addendum A1 and section 2.4; candidates_r3/SYNTHESIS.md section 3; host_runs/smoke_vsm_* directories"
+  },
+  {
+   "fact": "Comoving accumulation along GT object tracks vs a fixed box.",
+   "numbers": "+0.026 [0.015, 0.036] / +0.018 [0.007, 0.030] AUC at 800 ms with oracle velocity (rule needed 0.03); at 50 ms the tube equals the fixed box by construction. Reach 2.9% of eTraM test boxes (6,691). Following the object adds +0.02 AUC for 1 Mpx first detection. Listed as five nulls for the comoving bank on automotive data.",
+   "bears_on_moving_camera": "AGAINST object-velocity banks as detection evidence on automotive data. Mostly static-camera eTraM; the 1 Mpx number is the moving-camera one.",
+   "source": "NOVELTY_GAIN.md ledger and correction 4; repr/SHORTLIST.md C5"
+  },
+  {
+   "fact": "1 Mpx (moving camera, official RVT-B, 48.59 mAP): the main loss is first detection of small, visible, moving objects, not continuity.",
+   "numbers": "Misses 19.6% of boxes: never detected 60% of misses, detected-then-not-moved 25%, detected-then-moved 15%. Visible moving boxes under 32 px: 26.8% of boxes, recall 0.732, 36.7% of misses. 37% of misses in a track's first 0.5 s. 29% of pedestrian tracks never detected (about 4 boxes long). Stationary-in-image 25.8% of boxes, silent 12.8%. Perfect hold +0.66 mAP; keep every object once detected +1.10 (carried box) / +3.13 (exact box).",
+   "bears_on_moving_camera": "AGAINST a long-memory or hold mechanism on 1 Mpx (ceilings under the +1.5 bar). The largest moving-camera miss group is small visible movers, where the candidate cause is clutter or resolution, not missing evidence (only 11-16% of never-detected are evidence-limited).",
+   "source": "docs/adaptive_perception/measure/ONEMPX.md (jobs 8854834, 8854835, 8860543); NOVELTY_GAIN.md cell D"
+  },
+  {
+   "fact": "1 Mpx oracle pools on stored detections.",
+   "numbers": "Never-detected with GT box inserted +7.57 (RVT-B) / +5.88 (TESPEC) mAP; perfect re-ranking +3.44 / +3.32 mAP (AP50 82.7 -> 90.4), about +2.7 of it false-positive demotion, composition not decomposed; GT-free tracker promotion 0.00 to -0.01; box averaging with GT motion +1.49 / +1.57; snap oracle +27.4 / +28.1.",
+   "bears_on_moving_camera": "FOR one open moving-camera pool: high-scoring false positives on 1 Mpx. Whether they are ego-motion clutter (static background edges firing under camera motion), duplicates or label gaps is unknown; that split decides whether an ego-aware memory has a target.",
+   "source": "NOVELTY_GAIN.md sections 1.1, 1.5 cell A"
+  },
+  {
+   "fact": "Event-extent check: on moving-camera 1 Mpx the event-box instrument is weak, and small pedestrians are the one group where events contradict the detector.",
+   "numbers": "1 Mpx sens +0.014 (eTraM static +0.052 to +0.059). Small pedestrian d +0.016 [+0.008, +0.024] (TESPEC), +0.021 [+0.012, +0.028] (RVT-B), toward about 0; small cars d about 0. Pedestrian snap oracle +12.3 mAP (not the size of the fault).",
+   "bears_on_moving_camera": "FOR: under ego-motion a ring-median background subtraction barely separates object events from background (4x weaker instrument than on a static camera), a direct local sign of the clutter problem. The pedestrian box fault is event-visible but its mAP worth is unmeasured.",
+   "source": ".claude/worktrees/event-extent-check/docs/adaptive_perception/measure/EVENT_EXTENT.md (hosts/event_extent.py, jobs 8918653-57)"
+  },
+  {
+   "fact": "Rate shift on DSEC: thin windows hurt a memoryless detector as much as any memory; stepping a memory faster on the same window is a real failure with a known fix.",
+   "numbers": "Thin 5 ms windows: none -26.5, base LSTM -27.9 mAP (DiD -1.5 [-5.6, +1.1]). Slide test (full 50 ms window every 5 ms): step-trained memories -3.0 to -11.4 mAP, faint AP -13 to -25; lru@zoh -0.44 [-0.82, +0.16]. 1 Mpx-pretrained LSTMs lose 6-8 mAP less at thin 10x.",
+   "bears_on_moving_camera": "Constraint on any fine-tick moving-camera memory: going to ms ticks (where pixel revisit matters) removes input support for the backbone, and a clock claim must beat lru@zoh. Shows memory horizon in steps is not time-consistent in the trained cells.",
+   "source": "MEASUREMENT_GATE.md job 2; TEST_ALL.md sections 2.1, 2.2"
+  },
+  {
+   "fact": "Pretraining of memory weights dominates every temporal oracle with realistic boxes on moving-camera DSEC.",
+   "numbers": "1 Mpx-pretrained LSTM 53.7 / 55.0 mAP vs 49.1 from scratch; 65-66 HOTA vs 61.5; 0 stop-primary IDSW. Seed spread 1.2 mAP on DSEC; 3 seeds resolve about +-2-3 HOTA.",
+   "bears_on_moving_camera": "Confound for any moving-camera method claim: a new memory must be compared at matched pretraining, and effects under about 1.2 mAP / 2 HOTA cannot be read on DSEC.",
+   "source": "MEASUREMENT_GATE.md; SYNTHESIS.md section 1; NOVELTY_GAIN.md"
+  },
+  {
+   "fact": "EvDerain transport memory on a real moving camera (driving rain pilot, 362 hand-labelled events): moving state beats the identical no-transport control on driving and only ties the patch on the static rig.",
+   "numbers": "Pooled driving: transport AUC 0.954; minus no transport +0.030 [+0.011, +0.051]; minus patch +0.070; minus fixed bank +0.032 (CIs exclude 0). Batch 1: 0.957 vs 0.908 no transport (+0.049 [+0.017, +0.089]). Batch 2 alone +0.009 (CI includes 0). Rig (static): transport ties patch (0.983-0.986 vs 0.988; pooled 0.992). Deployable tick-by-tick lead over patch +0.035 [+0.005, +0.064]. Learned speeds converge to about 1.4, 2.6, 3.9, 7, 17-22, 46-47 px/ms.",
+   "bears_on_moving_camera": "FOR: the only local case where velocity transport beat matched controls, and it was on a moving camera, per event, at ms ticks; on the static rig it added nothing over a patch. Caveats: the transported thing is rain (fast, own velocity), not ego-moved scene; the user later discarded the driving pilot from all paper claims (dev set); MUSES clear FP was 14.7%.",
+   "source": "memory transport-ssm-ablations.md; MEMORY.md index (discard-driving-pilot)"
+  },
+  {
+   "fact": "Per-pixel (lab-frame) memory degrades with horizon while comoving memory does not, on real EVK4 rain (static rig).",
+   "numbers": "Count feature AUC: lab-frame past 1 / 5 / 20 ms 0.948 / 0.907 / 0.762; comoving past 5 ms 0.971. Learned: advected 0.988 vs z-order 0.957 (+0.031 [+0.014, +0.053]); scan-only advected 0.971 vs per-pixel 0.910. Learned memory is short: per-pixel decays 9-46 us, advected 5 us - 1.75 ms.",
+   "bears_on_moving_camera": "FOR the core inference in mechanism form: a pixel-anchored memory of a moving thing gets worse as its horizon grows because it accumulates other scene content. Measured for rain against a static scene, not for scene content under ego-motion.",
+   "source": "memory advected-frame-beats-lab-frame.md"
+  },
+  {
+   "fact": "Motion-compensated (learned local-motion advected) state and all scan arms tie a scan-free control once a multi-scale relative-time spatial patch is an input, on both rig and driving pilots.",
+   "numbers": "Rig AUC 0.975-0.984 all arms; driving 0.896-0.924; no-scan 0.980 / 0.920; largest diff +0.015 (CI -0.009..+0.042). KITTI z-order scan worse than no scan (-0.023). Hand-built local-motion count 0.861 vs 0.703 global did not survive the patch.",
+   "bears_on_moving_camera": "AGAINST: a short local spatio-temporal patch (27 points x 16 one-ms bins) absorbs what motion compensation offers at short horizons, on moving-camera driving too. Same finding as LeDet's patch support. A motion-compensated memory must replace the patch or act beyond its 16 ms reach.",
+   "source": "memory motion-compensated-ssm-test.md; scan-free-control.md"
+  },
+  {
+   "fact": "EvDerain's lead on real driving sits in rain on pixels that were active at least 3 ms earlier.",
+   "numbers": "Removed: EvDerain 0.93 vs PointNet++ 0.47, TripleMixer 0.42 (n = 38). Quiet pixels tied (AUC 0.963 vs 0.956). AUC lead over PN++ +0.036 [+0.013, +0.062].",
+   "bears_on_moving_camera": "FOR: under ego-motion pixels carry recent scene activity, and that is where a structured memory separated from local point models. Small n; dev-set selection caveat.",
+   "source": "memory why-comet-transfers.md"
+  },
+  {
+   "fact": "Training EvDerain natively on real moving-camera M3ED scenes (1280x720, DropSim rain) tied on driving but learned camera-specific shortcuts.",
+   "numbers": "Driving AUC 0.954 vs 0.955; rig 0.961 vs 0.984; streak pilot at matched 9.2% scene FP 70.7% vs 81.2-81.7% rain removed. M3ED same-pixel gap q0.1 about 490 us (day); 44% of M3ED scene events share a timestamp with 4 or more crop neighbours vs 1.6% of sim rain. Train split is 65 s, one campus loop, 0-7 m/s (median 4.2), 12-14% stationary vs highway about 25 m/s.",
+   "bears_on_moving_camera": "Caution for any moving-camera measurement: sensor dead time and readout clustering differ by camera and lighting and are easy shortcuts; ego-speed coverage of the training data matters (density cue shifted with speed).",
+   "source": "memory native-comet-m3ed.md"
+  },
+  {
+   "fact": "Velocity-contrast under ego-motion (cell B, EVIMO2) has no local measurement; both mechanisms proposed for it (EFL, CRW) were rejected for lacking a measured shortcoming.",
+   "numbers": "Published EVIMO2 IoU 64-85 depending on method and protocol. Local EVIMO2 audit (stats only): movers get 3-12% of events, 72-84% of events are on any object, mover image speed median 24-72 px/s by split, movers moving 35-47% of the time. M2E-UAV IMU conditioning +0.006 (literature).",
+   "bears_on_moving_camera": "UNTESTED and the stated place where physics favours a velocity memory over a lab-frame patch. The proposed gates exist on paper: G0 geometry check (CPU, Vicon poses, depth, masks), then G2 with thresholds (whitened minus isotropic >= +0.03 AUC; minus lab-frame count >= +0.05; minus one-velocity twin >= +0.02).",
+   "source": "NOVELTY_GAIN.md sections 1.5, Part 3 item 7, rejection table; /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/other_audit/evimo2_summary.json"
+  },
+  {
+   "fact": "Representation round: nothing on the shortlist can be shown on a moving camera with the data on disk; warped-event (motion-compensated) images as detector input are published and worth under 1 mAP.",
+   "numbers": "MCFNet (arXiv 2508.10704, moving camera, 50 ms horizon) ablates under 1 mAP. 1 Mpx on disk is RVT's preprocessed archive with no raw events; an RVT training arm there is about 144 A100-hours (derived).",
+   "bears_on_moving_camera": "AGAINST input-level ego compensation as the contribution. Constraint: per-event or ms-scale memories cannot be run on 1 Mpx from the files on disk.",
+   "source": "docs/adaptive_perception/repr/SHORTLIST.md lines 30, 364-372, 467-469"
+  },
+  {
+   "fact": "Prior art already found for ego-registered memory.",
+   "numbers": "Deep Tracking on the Move (1609.09365), BEVDet4D / BEVFusion4D, FloWM (2601.01075, closest: latent map moved by known self-motion plus fixed velocity channels), Memory Maps (2303.03508), MELSTM, StreamPETR Table 6 (explicit warp does not beat conditioning), Mitrokhin 1803.04523, JSTR 2403.07436, EMSMC, Meng 2412.19067, Yang and Ramanan 2101.03694.",
+   "bears_on_moving_camera": "AGAINST novelty of 'estimate ego part, lift the residual'. Left unclaimed per the proposer: per-location choice between a camera-fixed and a world-fixed copy inside a recurrent event detector, with forgetting tied to each frame's image speed.",
+   "source": "proposer_egomotion.md sections 3(e), 4(e); SYNTHESIS.md F6; NOVELTY_GAIN.md"
+  }
+ ],
+ "assets": [
+  "DSEC raw events (moving camera, 640x480): /fs/nexus-projects/DVS_Encodings/DSEC (per-sequence events/left,right + calibration; train_optical_flow.zip, train_events.zip) and /fs/nexus-projects/DVS_Encodings/DSEC_test (12 test sequences). No IMU or lidar files seen in the listing; DSEC_semantic labels at /fs/nexus-projects/DVS_Encodings/DSEC_semantic",
+  "DSEC-Det 10 ms count cache with tracks: /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/cache/dsecdet (53 sequences, *_v2.npy + .json); split file real/dsecdet_split.json",
+  "DSEC RVT-B checkpoints and stored detections (final.pt, dets_test.npz, train_log.jsonl): /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/host_runs/rvt_{none,lstm_reinit,lstm,convlstm,convgru,lru,lstm_reinit_long,lstm_reinit_blank,lstm_reinit_long_blank,thru,vsm_tbd}_s0 and rvt_lstm_s1",
+  "DSEC measurement outputs: host_runs/measure/census (census.json, census_boxes_{train,val,test}.npz with per-box frame_cov ego proxy), measure/rate_shift, measure/clock_slide, measure/lru_fix, measure/families/ceilings.json, host_runs/stage0/stage0_gap.json, host_runs/vsm/velocity_stats_train.json",
+  "1 Mpx (moving camera) preprocessed archive, no raw events: /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/onempx/gen4 (train 681, val 128, test 120)",
+  "1 Mpx stored detections and ledgers: host_runs/onempx_rvtb and host_runs/onempx_tespec (dets_test.npz, census_test.npz, eval_test.json); measure/onempx/{ceiling,misses}_{rvtb,tespec}.json; measure/loc/{ext,loc}_onempx_*.json",
+  "Pretrained weights: /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/ext/rvt_weights/1mpx (official rvt-b.ckpt), ext/tespec_weights/TESPEC_Gen4.ckpt; code in ext/RVT, ext/TrackEval, ext/PointEvent",
+  "EVIMO2 (moving camera, independently moving objects, Vicon poses, depth, masks): /fs/nexus-projects/DVS_Encodings/EVIMO2/{samsung_mono,left_camera,right_camera}/imo (samsung_mono: train 21, eval 8 sequences; also imo_ll); per-event cache /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/cache/evimo2 (29 sequences, v2 and v3 npz); stats in real/other_audit/evimo2_summary.json and evimo2_stats.py",
+  "M3ED (moving camera, 1280x720, with pose ground truth): /fs/nexus-projects/DVS_Actions/M3ED (car_urban_day_penno_small_loop and night loop with left events h5 + pose_gt.h5; poses/ holds pose_gt for forest and urban car sequences)",
+  "MVSEC (moving camera, flow and pose ground truth): /fs/nexus-projects/DVS_Encodings/MVSEC (indoor_flying, outdoor_day, outdoor_night, motorcycle, flow_gt)",
+  "Other moving-camera sets on disk: /fs/nexus-projects/DVS_Encodings/DSERT-RoLL (real rain driving, EVK4, event-plane car boxes), /fs/nexus-projects/DVS_Encodings/MUSES (driving, GNSS speeds, detection GT), /fs/nexus-projects/DVS_Encodings/ECD, /fs/nexus-projects/DVS_Encodings/Brisbane-Event-VPR (bags + NMEA), /fs/nexus-projects/DVS_Encodings/EventEgo3D_plus_plus, /fs/nexus-projects/DVS_Actions/blinkvision (cache/blink has movers_all_seqs.json), /fs/nexus-projects/DVS_Actions/DSEC_Rain",
+  "Static-camera references (controls only): eTraM at /fs/nexus-projects/DVS_Encodings/adaptive_perception/real/etram (hdf5, annotations, cache_h, cache_q) with host_runs/etram_{none,lstm,lstm_reinit,lru,tespec,tespec_h}_s0; EV-UAV at /fs/nexus-projects/DVS_Encodings/EV-UAV (dropped as a target)",
+  "Detector host and training scripts: /fs/nexus-scratch/tuxunlu/git/event-based-deraining/adaptive_perception/hosts/{rvt_host,rvt_dsec,rvt_gen4,rvt_etram,train_rvt,rvt_eval,rvt_mot,rvt_mot_paired,rvt_table}.py with train_rvt.sbatch, eval_rvt.sbatch, cpu_job.sbatch",
+  "Velocity-bank cells for RVT: hosts/vsm_cell.py (arms sel, fernn, sil, b5, phase, tbd; set_clock), hosts/vsm_tests.py, hosts/vsm_velocity_stats.py; memory baselines in adaptive_perception/mem_baselines.py",
+  "Measurement scripts reusable for ego-motion strata on stored detections: hosts/silence_census.py (per-box coverage, frame_cov), idsw_census.py (camera-displacement flag), families_ceilings.py (oracle identity by cause), rate_shift.py + rate_shift_score.py (thin and slide protocols), stage0_gap.py, onempx_eval.py, onempx_ceiling.py, onempx_misses.py, first_detection_ledger.py, loc_breakdown.py, rescore_gate.py, track_contrast.py, hold_oracle.py",
+  "Uncommitted scripts in the worktree: /fs/nexus-scratch/tuxunlu/git/event-based-deraining/.claude/worktrees/event-extent-check/adaptive_perception/hosts/{event_extent,fp_decomp,never_split,tracker_split}.py (false-positive decomposition, never-detected split, tracker split; smoke outputs in host_runs/measure/gates2)",
+  "Design records: docs/adaptive_perception/candidates_r3/proposer_egomotion.md (EgoKey, LayerCarry, TickFree specs and the unrun D0 diagnostic), .claude/worktrees/event-extent-check/docs/adaptive_perception/mechanisms2/{NOVELTY_GAIN.md,raw.json}, docs/adaptive_perception/measure/{LOCALISATION,ETRAM_GATE}.md"
+ ],
+ "untested": [
+  "Detector accuracy (recall, AP, false positives) as a function of ego-motion magnitude on DSEC or 1 Mpx. The census stores a per-frame coverage proxy (frame_cov) but no outcome was ever binned by it.",
+  "Accuracy as a function of camera rotation rate or turns. The 5-7 px per tick turn figure is an estimate from yaw and focal length; no IMU, gyro or pose is read by any DSEC or 1 Mpx script, and DSEC IMU files were not seen on disk.",
+  "Accuracy as a function of object motion relative to the background (residual image velocity after removing ego flow). The 1 Mpx 'moving / stationary' bins are motion in the image, not relative to the scene.",
+  "The D0 zero-GPU diagnostic from proposer_egomotion.md (misses and ID switches by gap, displacement in cells, turn, stop, occlusion) was specified but never run; only the identity-only oid_camera ceiling exists.",
+  "Memory horizon actually used by the trained RVT cells on moving-camera data: no state-reset, truncated-history or state-age sweep on DSEC or 1 Mpx. Only static-camera eTraM retention (beyond 10 s 0.46 vs 0.06) and the step-rate tests exist.",
+  "The premise itself: whether a long pixel-anchored memory blurs or must forget under ego-motion. No measurement of state content or decay against ego speed, and no LeDet-style or RVT memory compared across ego-speed strata.",
+  "EvDerain's VSM / MPM / DT as a memory for anything other than rain on a moving camera. On driving it was only scored for rain removal (transport +0.030 to +0.049 AUC over no transport on a pilot the user later discarded); it was never run on EVIMO2, MVSEC, M3ED objects or any moving-camera detection or segmentation task.",
+  "A selective velocity bank (vsm_sel, vsm_fernn, vsm_sil, vsm_b5, vsm_phase) as RVT memory on DSEC: smoke runs only. The one trained bank arm is the TBD variant (-3.15 HOTA).",
+  "Any ego-registered or world-anchored memory (EgoKey, LayerCarry, D3): never built; no ego estimate (contrast maximisation or IMU) was ever computed on local data.",
+  "Anything on EVIMO2: no model trained or scored, no lab-frame patch baseline, no G0 geometry check, no G2 gate. Only event and mover statistics exist.",
+  "A LeDet-style gated per-patch memory or a local patch model on any moving-camera per-event task, so 'patch support suffices under ego-motion' is an extrapolation from rain pilots and static EV-UAV.",
+  "Composition of the 1 Mpx re-ranking pool (+3.3 to +3.4 mAP): whether high-scoring false positives are ego-motion background clutter, duplicates, near misses or unlabelled objects. fp_decomp.py has smoke output only.",
+  "Cause split of never-detected small objects on 1 Mpx by ego speed, background event density around the box, or object-to-background contrast.",
+  "mAP worth of the 1 Mpx small-pedestrian event-visible box fault, and whether it depends on camera motion.",
+  "Seed spread on 1 Mpx and eTraM (one checkpoint per detector); no trained arm of ours exists on 1 Mpx at all.",
+  "TESPEC on DSEC: all DSEC results are RVT-B.",
+  "Fine-tick (ms-scale, full-resolution) memory on a moving-camera detection set, the regime where a pixel sees a new scene point every few ms. All detector tests are at 50 ms ticks and stride 4-32, where motion is sub-cell; thin-window tests fail for input reasons before memory can be judged.",
+  "Moving-observer small-target sets (M2E-UAV, AE-UAV): not on disk, published numbers conflict, links untested.",
+  "Whether M3ED, MVSEC or DSERT-RoLL carry labels usable for an object-level moving-camera test; they were used here only for rain backgrounds, sensor statistics or car-box rescoring."
+ ]
+}
